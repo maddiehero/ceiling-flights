@@ -1,6 +1,6 @@
-import type { AircraftSnapshot } from '../../../shared/types';
+import type { AircraftSnapshot, FlightRoute } from '../../../shared/types';
 
-type Track = {
+export type Track = {
   id: string;
   name: string;
   prevLat: number;
@@ -8,6 +8,9 @@ type Track = {
   targetLat: number;
   targetLon: number;
   updatedAtMs: number;
+  headingDeg: number;
+  altitudeFt?: number;
+  route?: FlightRoute;
 };
 
 export type FlightTrackMap = Map<string, Track>;
@@ -15,7 +18,7 @@ export type FlightTrackMap = Map<string, Track>;
 type FlightFeature = {
   type: 'Feature';
   geometry: { type: 'Point'; coordinates: [number, number] };
-  properties: { id: string; name: string };
+  properties: { id: string; name: string; heading: number; altitude: number };
 };
 
 type FlightFeatureCollection = {
@@ -44,7 +47,10 @@ export const applySnapshot = (tracks: FlightTrackMap, snapshot: AircraftSnapshot
         prevLon: aircraft.lon,
         targetLat: aircraft.lat,
         targetLon: aircraft.lon,
-        updatedAtMs: nowMs
+        updatedAtMs: nowMs,
+        headingDeg: aircraft.headingDeg ?? 0,
+        altitudeFt: aircraft.altitudeFt,
+        route: aircraft.route
       });
       continue;
     }
@@ -55,6 +61,10 @@ export const applySnapshot = (tracks: FlightTrackMap, snapshot: AircraftSnapshot
     existing.targetLon = aircraft.lon;
     existing.name = resolveDisplayName(aircraft);
     existing.updatedAtMs = nowMs;
+    if (aircraft.headingDeg !== undefined) existing.headingDeg = aircraft.headingDeg;
+    existing.altitudeFt = aircraft.altitudeFt;
+    // Keep the last known route if a later lookup is temporarily missing.
+    if (aircraft.route) existing.route = aircraft.route;
   }
 
   for (const id of tracks.keys()) {
@@ -66,6 +76,11 @@ export const applySnapshot = (tracks: FlightTrackMap, snapshot: AircraftSnapshot
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+export const interpolatePosition = (track: Track, nowMs: number, pollMs: number): { lat: number; lon: number } => {
+  const t = Math.max(0, Math.min(1, (nowMs - track.updatedAtMs) / pollMs));
+  return { lat: lerp(track.prevLat, track.targetLat, t), lon: lerp(track.prevLon, track.targetLon, t) };
+};
+
 export const buildFeatureCollection = (
   tracks: FlightTrackMap,
   nowMs: number,
@@ -74,14 +89,17 @@ export const buildFeatureCollection = (
   const features: FlightFeature[] = [];
 
   for (const track of tracks.values()) {
-    const t = Math.max(0, Math.min(1, (nowMs - track.updatedAtMs) / pollMs));
-    const lat = lerp(track.prevLat, track.targetLat, t);
-    const lon = lerp(track.prevLon, track.targetLon, t);
+    const { lat, lon } = interpolatePosition(track, nowMs, pollMs);
 
     features.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [lon, lat] },
-      properties: { id: track.id, name: track.name }
+      properties: {
+        id: track.id,
+        name: track.name,
+        heading: track.headingDeg,
+        altitude: track.altitudeFt ?? 0
+      }
     });
   }
 

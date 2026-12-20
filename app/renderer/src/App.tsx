@@ -5,6 +5,8 @@ import type { RendererApi } from '../../shared/ipc';
 import type { AppSettings, GeoPoint, UpdateInfo } from '../../shared/types';
 import { FlightMap } from './components/FlightMap';
 import { StatusPill } from './components/StatusPill';
+import { Compass } from './components/Compass';
+import { SkyBadge } from './components/SkyBadge';
 import { ControlPanel } from './components/ControlPanel';
 import { UpdateModal } from './components/overlay';
 import { useStartupSettings } from './hooks/useStartupSettings';
@@ -232,6 +234,16 @@ export default function App() {
         ) : (
           <Box w="100%" h="100%" bg="#0a0b0d" />
         )}
+      </Box>
+
+      {/* Sun by day, moon by night — top-right. */}
+      <Box pos="fixed" top={20} right={20} style={{ pointerEvents: 'none', zIndex: 5 }}>
+        <SkyBadge home={settings.home} />
+      </Box>
+
+      {/* Compass — bottom-right. */}
+      <Box pos="fixed" bottom={20} right={20} style={{ pointerEvents: 'none', zIndex: 5 }}>
+        <Compass />
       </Box>
 
       {/* Settings panel — slides in from top-left. */}

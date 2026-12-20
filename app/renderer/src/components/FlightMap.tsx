@@ -5,6 +5,8 @@ import maplibreWorkerUrl from 'maplibre-dist/maplibre-gl-csp-worker.js?url';
 import type { AircraftSnapshot, GeoPoint } from '../../../shared/types';
 import { applySnapshot, buildFeatureCollection, type FlightTrackMap } from '../services/flightState';
 import { basemapVisibilityMatches, getBasemapLayerIds } from '../services/mapVisibilitySync';
+import { createPlaneImage, PLANE_ICON_ID } from '../map/planeIcon';
+import { FlightLabels } from '../map/flightLabels';
 
 type Props = {
   home: GeoPoint;
@@ -17,8 +19,7 @@ type Props = {
 };
 
 const SOURCE_ID = 'flights';
-const CIRCLE_LAYER_ID = 'flights-circle';
-const LABEL_LAYER_ID = 'flights-label';
+const PLANE_LAYER_ID = 'flights-plane';
 const VISIBILITY_SYNC_RAF_WINDOW_MS = 500;
 const VISIBILITY_SYNC_RETRY_MS = 100;
 const VISIBILITY_SYNC_MAX_WAIT_MS = 4000;
@@ -57,6 +58,8 @@ export function FlightMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const tracksRef = useRef<FlightTrackMap>(new Map());
   const rafRef = useRef<number | null>(null);
+  const labelsRef = useRef<FlightLabels | null>(null);
+  const pollMsRef = useRef(pollMs);
   const visibilitySyncRafRef = useRef<number | null>(null);
   const visibilitySyncTimerRef = useRef<number | null>(null);
   const visibilitySyncTokenRef = useRef(0);
@@ -80,6 +83,10 @@ export function FlightMap({
   useEffect(() => {
     zoomRef.current = zoom;
   }, [zoom]);
+
+  useEffect(() => {
+    pollMsRef.current = pollMs;
+  }, [pollMs]);
 
   useEffect(() => {
     onMapVisibilityAppliedRef.current = onMapVisibilityApplied;
@@ -170,6 +177,12 @@ export function FlightMap({
       });
 
       mapRef.current = map;
+      labelsRef.current = new FlightLabels(node);
+
+      map.on('move', () => {
+        if (!map) return;
+        labelsRef.current?.update(map, tracksRef.current, Date.now(), pollMsRef.current);
+      });
 
       map.on('load', () => {
         if (!map) return;
@@ -178,32 +191,36 @@ export function FlightMap({
           data: { type: 'FeatureCollection', features: [] }
         });
 
-        map.addLayer({
-          id: CIRCLE_LAYER_ID,
-          type: 'circle',
-          source: SOURCE_ID,
-          paint: {
-            'circle-radius': 4,
-            'circle-color': '#f2f4f8',
-            'circle-stroke-color': '#0f1115',
-            'circle-stroke-width': 1.4
-          }
-        });
+        const planeImage = createPlaneImage(64);
+        if (planeImage) map.addImage(PLANE_ICON_ID, planeImage, { sdf: true, pixelRatio: 2 });
 
         map.addLayer({
-          id: LABEL_LAYER_ID,
+          id: PLANE_LAYER_ID,
           type: 'symbol',
           source: SOURCE_ID,
           layout: {
-            'text-field': ['get', 'name'],
-            'text-size': 13,
-            'text-offset': [0, -1.2],
-            'text-font': ['Open Sans Bold']
+            'icon-image': PLANE_ICON_ID,
+            'icon-size': 0.9,
+            'icon-rotate': ['get', 'heading'],
+            'icon-rotation-alignment': 'map',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true
           },
           paint: {
-            'text-color': '#f6f8fb',
-            'text-halo-color': 'rgba(12, 14, 18, 0.96)',
-            'text-halo-width': 0.7
+            // Low planes are warm yellow, high cruising planes are cool blue.
+            'icon-color': [
+              'interpolate',
+              ['linear'],
+              ['get', 'altitude'],
+              0,
+              '#ffd166',
+              10000,
+              '#ffffff',
+              35000,
+              '#7cc6ff'
+            ],
+            'icon-halo-color': 'rgba(10, 12, 16, 0.9)',
+            'icon-halo-width': 1.5
           }
         });
 
@@ -254,6 +271,8 @@ export function FlightMap({
       }
       clearVisibilitySyncHandles();
       map?.remove();
+      labelsRef.current?.destroy();
+      labelsRef.current = null;
       mapRef.current = null;
       tracks.clear();
     };
@@ -293,6 +312,7 @@ export function FlightMap({
 
       const nowMs = Date.now();
       source.setData(buildFeatureCollection(tracksRef.current, nowMs, pollMs));
+      labelsRef.current?.update(currentMap, tracksRef.current, nowMs, pollMs);
       if (!didNotifySnapshotRendered) {
         didNotifySnapshotRendered = true;
         onSnapshotRenderedRef.current?.();
@@ -312,5 +332,5 @@ export function FlightMap({
     rafRef.current = requestAnimationFrame(render);
   }, [snapshot, pollMs]);
 
-  return <Box ref={mapNodeRef} w="100%" h="100%" />;
+  return <Box ref={mapNodeRef} w="100%" h="100%" pos="relative" />;
 }

@@ -1,12 +1,11 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { IPC_CHANNELS } from '../shared/ipc';
-import { getSettings, getUpdaterState, setSettings, setSkippedUpdateVersion } from './settingsStore';
+import { getSettings, setSettings, setSkippedUpdateVersion } from './settingsStore';
 import type { AppSettings, GeoPoint } from '../shared/types';
 import { fetchAdsbSnapshot } from './services/adsbService';
 import { createDiagnostics } from './services/diagnostics';
 import { autoLocateByIp, searchLocationByQuery } from './services/locationService';
-import { checkForAppUpdate } from './services/updateService';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -85,10 +84,8 @@ const registerIpc = (): void => {
   });
 
   ipcMain.handle(IPC_CHANNELS.getFullscreen, () => !!mainWindow?.isFullScreen());
-  ipcMain.handle(IPC_CHANNELS.checkForUpdate, () => {
-    const updaterState = getUpdaterState();
-    return checkForAppUpdate(debugMain, updaterState.skippedVersion);
-  });
+  // This is a customised fork: don't offer the original project's releases, which would undo the changes.
+  ipcMain.handle(IPC_CHANNELS.checkForUpdate, () => ({ currentVersion: app.getVersion(), update: null }));
   ipcMain.handle(IPC_CHANNELS.skipUpdate, (_event, version: string) => {
     setSkippedUpdateVersion(version);
   });

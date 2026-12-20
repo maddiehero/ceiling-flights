@@ -39,6 +39,18 @@ export type AircraftSnapshot = {
   headingDeg?: number;
   groundSpeedKt?: number;
   timestampMs: number;
+  route?: FlightRoute;
+};
+
+export type RouteAirport = {
+  code: string;
+  city: string;
+};
+
+export type FlightRoute = {
+  airlineIcao?: string;
+  from?: RouteAirport;
+  to?: RouteAirport;
 };
 
 export type TrackPoint = {
