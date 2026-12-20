@@ -1,0 +1,67 @@
+name: Build Mac app
+
+# Builds "Ceiling Flights.dmg" (works on Intel and Apple Silicon Macs) and puts it on the
+# Releases page, so it can be downloaded from:
+# https://github.com/<owner>/ceiling-flights/releases/latest/download/Ceiling-Flights.dmg
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Package app (universal, unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: >
+          pnpm exec electron-builder --mac dir --universal
+          -c.directories.output=release
+
+      # No paid Apple Developer certificate: ad-hoc sign so Apple Silicon Macs will run it.
+      - name: Ad-hoc sign
+        run: |
+          APP="$(find release -maxdepth 2 -name 'Ceiling Flights.app' | head -1)"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Make drag-to-Applications disk image
+        run: |
+          mkdir -p dmg-root
+          cp -R "$APP" dmg-root/
+          ln -s /Applications dmg-root/Applications
+          hdiutil create -volname "Ceiling Flights" -srcfolder dmg-root -ov -format UDZO Ceiling-Flights.dmg
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mac-app --cleanup-tag --yes || true
+          gh release create mac-app Ceiling-Flights.dmg \
+            --title "Ceiling Flights for Mac" \
+            --notes "Download Ceiling-Flights.dmg, open it, and drag Ceiling Flights into Applications. See INSTALL-MAC.md." \
+            --target "$GITHUB_SHA" --latest

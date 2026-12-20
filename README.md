@@ -1,5 +1,7 @@
 # Ceiling Flights
 
+> **Mac users:** [download the app here](https://github.com/maddiehero/ceiling-flights/releases/latest/download/Ceiling-Flights.dmg), then follow [INSTALL-MAC.md](INSTALL-MAC.md).
+
 Ambient flight tracker for ceiling projectors — real-time ADS-B aircraft rendered on a dark vector map.
 
 ## Features
