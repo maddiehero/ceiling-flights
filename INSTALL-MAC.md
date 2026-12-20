@@ -24,6 +24,8 @@ The Mac doesn't know this app yet, so the first time needs a few extra clicks:
 
 After this, it opens normally with a double-click.
 
+The app opens in full screen. Press **F** to leave full screen.
+
 ## 4. Set your location (once)
 
 1. Press **S** to show the settings.

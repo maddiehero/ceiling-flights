@@ -25,6 +25,7 @@ const createWindow = async (): Promise<void> => {
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     frame: false,
+    fullscreen: true, // Start full screen (press F to leave)
     webPreferences: {
       // Preload is the only trusted bridge to privileged APIs.
       preload: PRELOAD_BUNDLE_PATH,
