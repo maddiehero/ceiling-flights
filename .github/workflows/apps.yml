@@ -34,7 +34,7 @@ jobs:
       - name: Package app (universal, unsigned)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: pnpm exec electron-builder --mac dir --universal -c.directories.output=release
+        run: pnpm exec electron-builder --mac dir --universal --publish never -c.directories.output=release
 
       # No paid Apple Developer certificate: ad-hoc sign so Apple Silicon Macs will run it.
       - name: Ad-hoc sign
@@ -75,7 +75,7 @@ jobs:
       - name: Package installer (unsigned)
         shell: bash
         run: >
-          pnpm exec electron-builder --win nsis --x64
+          pnpm exec electron-builder --win nsis --x64 --publish never
           -c.directories.output=release
           -c.nsis.artifactName=Ceiling-Flights-Setup.exe
 
