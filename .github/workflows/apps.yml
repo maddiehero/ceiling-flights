@@ -1,0 +1,103 @@
+name: Build Mac and Windows apps
+
+# Builds the Mac and Windows apps and puts both on the Releases page:
+#   https://github.com/<owner>/ceiling-flights/releases/latest/download/Ceiling-Flights.dmg
+#   https://github.com/<owner>/ceiling-flights/releases/latest/download/Ceiling-Flights-Setup.exe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Package app (universal, unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --mac dir --universal -c.directories.output=release
+
+      # No paid Apple Developer certificate: ad-hoc sign so Apple Silicon Macs will run it.
+      - name: Ad-hoc sign
+        run: |
+          APP="$(find release -maxdepth 2 -name 'Ceiling Flights.app' | head -1)"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Make drag-to-Applications disk image
+        run: |
+          mkdir -p dmg-root
+          cp -R "$APP" dmg-root/
+          ln -s /Applications dmg-root/Applications
+          hdiutil create -volname "Ceiling Flights" -srcfolder dmg-root -ov -format UDZO Ceiling-Flights.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: Ceiling-Flights.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+      # One-click installer: installs for the current user and adds Desktop + Start menu shortcuts.
+      - name: Package installer (unsigned)
+        run: >
+          pnpm exec electron-builder --win nsis --x64
+          -c.directories.output=release
+          -c.nsis.artifactName=Ceiling-Flights-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/Ceiling-Flights-Setup.exe
+
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete mac-app --cleanup-tag --yes || true
+          gh release delete apps --cleanup-tag --yes || true
+          gh release create apps out/mac/Ceiling-Flights.dmg out/windows/Ceiling-Flights-Setup.exe \
+            --title "Ceiling Flights for Mac and Windows" \
+            --notes "Mac: download Ceiling-Flights.dmg (see INSTALL-MAC.md). Windows: download Ceiling-Flights-Setup.exe (see INSTALL-WINDOWS.md)." \
+            --target "$GITHUB_SHA" --latest
