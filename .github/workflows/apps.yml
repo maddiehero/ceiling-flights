@@ -51,10 +51,18 @@ jobs:
           ln -s /Applications dmg-root/Applications
           hdiutil create -volname "Ceiling Flights" -srcfolder dmg-root -ov -format UDZO Ceiling-Flights.dmg
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac
-          path: Ceiling-Flights.dmg
+      # Each app uploads as soon as it is built, so one slow build doesn't hold up the other.
+      - name: Publish to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view apps >/dev/null 2>&1; then
+            gh release edit mac-app --tag apps --title "Ceiling Flights for Mac and Windows" 2>/dev/null \
+              || gh release create apps --title "Ceiling Flights for Mac and Windows" \
+                   --notes "Mac: Ceiling-Flights.dmg (see INSTALL-MAC.md). Windows: Ceiling-Flights-Setup.exe (see INSTALL-WINDOWS.md)." --latest
+          fi
+          gh release upload apps "Ceiling-Flights.dmg" --clobber
 
   windows:
     runs-on: windows-latest
@@ -79,26 +87,15 @@ jobs:
           -c.directories.output=release
           -c.nsis.artifactName=Ceiling-Flights-Setup.exe
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: release/Ceiling-Flights-Setup.exe
-
-  publish:
-    needs: [mac, windows]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-      - name: Publish release
+      # Each app uploads as soon as it is built, so one slow build doesn't hold up the other.
+      - name: Publish to release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          gh release delete mac-app --cleanup-tag --yes || true
-          gh release delete apps --cleanup-tag --yes || true
-          gh release create apps out/mac/Ceiling-Flights.dmg out/windows/Ceiling-Flights-Setup.exe \
-            --title "Ceiling Flights for Mac and Windows" \
-            --notes "Mac: download Ceiling-Flights.dmg (see INSTALL-MAC.md). Windows: download Ceiling-Flights-Setup.exe (see INSTALL-WINDOWS.md)." \
-            --target "$GITHUB_SHA" --latest
+          if ! gh release view apps >/dev/null 2>&1; then
+            gh release edit mac-app --tag apps --title "Ceiling Flights for Mac and Windows" 2>/dev/null \
+              || gh release create apps --title "Ceiling Flights for Mac and Windows" \
+                   --notes "Mac: Ceiling-Flights.dmg (see INSTALL-MAC.md). Windows: Ceiling-Flights-Setup.exe (see INSTALL-WINDOWS.md)." --latest
+          fi
+          gh release upload apps "release/Ceiling-Flights-Setup.exe" --clobber
