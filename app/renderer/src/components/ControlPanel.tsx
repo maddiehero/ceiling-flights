@@ -29,8 +29,9 @@ const ZOOM_MARKS = Array.from({ length: ZOOM_MAX - ZOOM_MIN + 1 }, (_, i) => ({
 
 const SHORTCUTS = [
   { key: 'S', label: 'Panel' },
-  { key: 'M', label: 'Map' },
-  { key: 'F', label: 'Fullscreen' }
+  { key: 'V', label: 'View' },
+  { key: 'R', label: 'Rotate' },
+  { key: 'F', label: 'Full' }
 ] as const;
 
 type Props = {
@@ -45,6 +46,9 @@ type Props = {
   onToggleFullscreen: () => void;
   onLocationModeChange: (mode: AppSettings['locationMode']) => void;
   onZoomChange: (zoom: number) => void;
+  onViewModeChange: (mode: AppSettings['viewMode']) => void;
+  onCeilingRotationChange: (deg: number) => void;
+  onSkyEdgeChange: (deg: number) => void;
   onManualLocationApply: (next: GeoPoint) => void;
 };
 
@@ -100,6 +104,9 @@ export function ControlPanel({
   connectionState,
   onHide,
   onToggleMap,
+  onViewModeChange,
+  onCeilingRotationChange,
+  onSkyEdgeChange,
   onToggleFullscreen,
   onLocationModeChange,
   onZoomChange,
@@ -242,6 +249,65 @@ export function ControlPanel({
                 <Stack gap={8}>
                   <SectionLabel>View</SectionLabel>
 
+                  <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    value={settings.viewMode}
+                    onChange={(value) => onViewModeChange(value === 'map' ? 'map' : 'ceiling')}
+                    data={[
+                      { label: 'Ceiling', value: 'ceiling' },
+                      { label: 'Map', value: 'map' }
+                    ]}
+                    aria-label="View"
+                  />
+
+                  {settings.viewMode === 'ceiling' ? (
+                    <>
+                      <ControlRow label="Turn to true north">
+                        <Text size="xs" c="dimmed" fw={500} lh={1}>
+                          {settings.ceilingRotationDeg}°
+                        </Text>
+                      </ControlRow>
+                      <Slider
+                        value={settings.ceilingRotationDeg}
+                        onChange={onCeilingRotationChange}
+                        min={0}
+                        max={355}
+                        step={5}
+                        color="white"
+                        size="sm"
+                        thumbSize={18}
+                        label={null}
+                        aria-label="Turn to true north"
+                      />
+                      <Text size="xs" c="dimmed" lh={1.3}>
+                        Turn until the red N on the ceiling points north in the room.
+                      </Text>
+
+                      <ControlRow label="How much sky">
+                        <Text size="xs" c="dimmed" fw={500} lh={1}>
+                          {settings.skyEdgeDeg}°
+                        </Text>
+                      </ControlRow>
+                      <Box pb={8}>
+                        <Slider
+                          value={settings.skyEdgeDeg}
+                          onChange={onSkyEdgeChange}
+                          min={30}
+                          max={80}
+                          step={5}
+                          color="white"
+                          size="sm"
+                          thumbSize={18}
+                          label={null}
+                          aria-label="How much sky"
+                        />
+                      </Box>
+                    </>
+                  ) : null}
+
+                  {settings.viewMode === 'map' ? (
+                  <>
                   <ControlRow label="Map tiles">
                     <Switch
                       checked={settings.showMap}
@@ -290,6 +356,8 @@ export function ControlPanel({
                       aria-label="Zoom"
                     />
                   </Box>
+                  </>
+                  ) : null}
                 </Stack>
 
                 <Divider />

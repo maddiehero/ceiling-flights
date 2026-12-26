@@ -12,7 +12,7 @@ describe('fetchAdsbSnapshot', () => {
     vi.unstubAllGlobals();
   });
 
-  it('falls back to alternate endpoint and normalizes aircraft fields', async () => {
+  it('falls back to the second provider and normalizes aircraft fields', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(makeJsonResponse({}, 404))
@@ -54,7 +54,7 @@ describe('fetchAdsbSnapshot', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(fetchAdsbSnapshot({ lat: 25.2048, lon: 55.2708 }, 80)).rejects.toThrow(
-      'adsb.lol request failed'
+      'Flight data request failed'
     );
   });
 });

@@ -7,6 +7,7 @@ import { FlightMap } from './components/FlightMap';
 import { StatusPill } from './components/StatusPill';
 import { Compass } from './components/Compass';
 import { SkyBadge } from './components/SkyBadge';
+import { SkyView } from './components/SkyView';
 import { ControlPanel } from './components/ControlPanel';
 import { UpdateModal } from './components/overlay';
 import { useStartupSettings } from './hooks/useStartupSettings';
@@ -15,7 +16,8 @@ import { useFlightPolling } from './hooks/useFlightPolling';
 import { debugLog } from './services/debugLog';
 
 const POLL_MS = 2000;
-const FETCH_RADIUS_KM = 280;
+// Planes farther than this are too low in the sky to show on the ceiling anyway.
+const FETCH_RADIUS_KM = 150;
 const MAX_VISIBLE_FLIGHTS = 20;
 const MIN_MAP_TOGGLE_LOCK_MS = 1000;
 const MAP_TOGGLE_MAX_WAIT_MS = 4000;
@@ -105,7 +107,8 @@ export default function App() {
     home: settings.home,
     pollMs: POLL_MS,
     fetchRadiusKm: FETCH_RADIUS_KM,
-    maxVisibleFlights: MAX_VISIBLE_FLIGHTS
+    maxVisibleFlights: MAX_VISIBLE_FLIGHTS,
+    ranking: settings.viewMode === 'ceiling' ? 'highest-in-sky' : 'closest'
   });
 
   // Keep status in "refreshing" while a new location is awaiting first rendered snapshot.
@@ -160,7 +163,7 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
       const key = event.key.toLowerCase();
-      if (key !== 'm' && key !== 'f' && key !== 's') return;
+      if (key !== 'm' && key !== 'f' && key !== 's' && key !== 'v' && key !== 'r') return;
 
       const activeElement = document.activeElement;
       if (
@@ -185,6 +188,11 @@ export default function App() {
       } else if (key === 'f') {
         debugLog('ui', 'Shortcut F pressed', { isFullscreen });
         void toggleFullscreen();
+      } else if (key === 'v') {
+        setSettings((prev) => ({ ...prev, viewMode: prev.viewMode === 'ceiling' ? 'map' : 'ceiling' }));
+      } else if (key === 'r') {
+        const step = event.shiftKey ? -15 : 15;
+        setSettings((prev) => ({ ...prev, ceilingRotationDeg: (prev.ceilingRotationDeg + step + 360) % 360 }));
       } else if (key === 's') {
         debugLog('ui', 'Shortcut S pressed', { showPanel });
         setShowPanel((prev) => !prev);
@@ -193,7 +201,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isFullscreen, isMapTogglePending, settings.showMap, showPanel, startMapTogglePending, toggleFullscreen]);
+  }, [isFullscreen, isMapTogglePending, setSettings, settings.showMap, showPanel, startMapTogglePending, toggleFullscreen]);
 
   // Derive a human-readable location label for the status pill.
   const locationLabel = useMemo(() => {
@@ -217,6 +225,16 @@ export default function App() {
             >
               {(styles) => (
                 <Box w="100%" h="100%" style={styles}>
+                  {settings.viewMode === 'ceiling' ? (
+                    <SkyView
+                      home={settings.home}
+                      snapshot={snapshot}
+                      pollMs={POLL_MS}
+                      rotationDeg={settings.ceilingRotationDeg}
+                      edgeDeg={settings.skyEdgeDeg}
+                      onSnapshotRendered={() => setLocationSnapshotPending(false)}
+                    />
+                  ) : (
                   <FlightMap
                     home={settings.home}
                     zoom={settings.zoom}
@@ -226,6 +244,7 @@ export default function App() {
                     onMapVisibilityApplied={onMapVisibilityApplied}
                     onSnapshotRendered={() => setLocationSnapshotPending(false)}
                   />
+                  )}
                 </Box>
               )}
             </Transition>
@@ -243,7 +262,21 @@ export default function App() {
 
       {/* Compass — bottom-right. */}
       <Box pos="fixed" bottom={20} right={20} style={{ pointerEvents: 'none', zIndex: 5 }}>
-        <Compass />
+        {settings.viewMode === 'ceiling' ? (
+          <Compass rotationDeg={settings.ceilingRotationDeg} mirrored />
+        ) : (
+          <Compass />
+        )}
+      </Box>
+
+      {/* Data credit (required by adsb.fi's terms). */}
+      <Box
+        pos="fixed"
+        bottom={6}
+        left="50%"
+        style={{ transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: 5, color: 'rgba(255,255,255,0.35)', fontSize: 11, fontFamily: 'system-ui, sans-serif' }}
+      >
+        Flight data: adsb.fi (https://adsb.fi)
       </Box>
 
       {/* Settings panel — slides in from top-left. */}
@@ -259,6 +292,9 @@ export default function App() {
         onToggleFullscreen={() => void toggleFullscreen()}
         onLocationModeChange={setLocationMode}
         onZoomChange={(zoom) => setSettings((prev) => ({ ...prev, zoom }))}
+        onViewModeChange={(viewMode) => setSettings((prev) => ({ ...prev, viewMode }))}
+        onCeilingRotationChange={(ceilingRotationDeg) => setSettings((prev) => ({ ...prev, ceilingRotationDeg }))}
+        onSkyEdgeChange={(skyEdgeDeg) => setSettings((prev) => ({ ...prev, skyEdgeDeg }))}
         onManualLocationApply={(nextHome) =>
           setSettings((prev) => ({ ...prev, locationMode: 'manual', home: nextHome }))
         }

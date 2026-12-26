@@ -9,9 +9,12 @@ Ambient flight tracker for ceiling projectors — real-time ADS-B aircraft rende
 ## Features
 
 - Electron + React + MapLibre GL with smooth lerp animation
-- Live ADS-B data via [adsb.lol](https://adsb.lol) (fetched in main process, no CORS)
+- **Ceiling view**: what you'd see looking up from home (AR-style projection onto a flat ceiling, east/west mirrored, rotatable to true north). **Map view** with `V`.
+- Live ADS-B data from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use), with [adsb.lol](https://adsb.lol) as a fallback
+- Flight routes and airports from [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data) (CC0)
+- Airline logos from [sexym0nk3y/airline-logos](https://github.com/sexym0nk3y/airline-logos)
 - Location modes: `Random`, `IP`, and `Manual` with persisted settings
-- Glass-panel control overlay with keyboard shortcuts (`S` / `M` / `F`)
+- Glass-panel control overlay with keyboard shortcuts (`S` panel / `V` view / `R` rotate / `M` map tiles / `F` fullscreen)
 - Fullscreen toggle, configurable zoom, map tile on/off
 - Cross-platform: macOS, Windows, Linux
 

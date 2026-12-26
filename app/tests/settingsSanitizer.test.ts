@@ -60,3 +60,17 @@ describe('sanitizeSettings', () => {
     expect(settings.locationMode).toBe('ip');
   });
 });
+
+describe('sanitizeSettings ceiling view', () => {
+  it('defaults to the ceiling view and normalizes rotation and sky edge', () => {
+    const fresh = sanitizeSettings({});
+    expect(fresh.viewMode).toBe('ceiling');
+    expect(fresh.ceilingRotationDeg).toBe(0);
+    expect(fresh.skyEdgeDeg).toBe(70);
+
+    const odd = sanitizeSettings({ viewMode: 'map', ceilingRotationDeg: -90, skyEdgeDeg: 200 });
+    expect(odd.viewMode).toBe('map');
+    expect(odd.ceilingRotationDeg).toBe(270);
+    expect(odd.skyEdgeDeg).toBe(80);
+  });
+});

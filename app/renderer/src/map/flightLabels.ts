@@ -1,4 +1,3 @@
-import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FlightTrackMap, Track } from '../services/flightState';
 import { interpolatePosition } from '../services/flightState';
 
@@ -10,6 +9,8 @@ const airlineFromCallsign = (callsign: string): string | undefined => {
   const match = /^([A-Z]{3})\d/.exec(callsign);
   return match ? match[1] : undefined;
 };
+
+export type LabelSpot = { x: number; y: number; dimmed?: boolean; priority?: number };
 
 type LabelEls = {
   root: HTMLDivElement;
@@ -79,7 +80,13 @@ export class FlightLabels {
     }
   }
 
-  update(map: MapLibreMap, tracks: FlightTrackMap, nowMs: number, pollMs: number): void {
+  /** project returns where a label's plane is on screen, or null to hide it. */
+  update(
+    project: (track: Track, lat: number, lon: number) => LabelSpot | null,
+    tracks: FlightTrackMap,
+    nowMs: number,
+    pollMs: number
+  ): void {
     for (const [id, label] of this.labels) {
       if (!tracks.has(id)) {
         label.root.remove();
@@ -87,6 +94,7 @@ export class FlightLabels {
       }
     }
 
+    const placed: Array<{ priority: number; label: LabelEls; x: number; y: number; w: number; h: number }> = [];
     for (const track of tracks.values()) {
       let label = this.labels.get(track.id);
       if (!label) {
@@ -107,8 +115,37 @@ export class FlightLabels {
       }
       this.render(track, label);
       const { lat, lon } = interpolatePosition(track, nowMs, pollMs);
-      const point = map.project([lon, lat]);
-      label.root.style.transform = `translate(${Math.round(point.x + 18)}px, ${Math.round(point.y - 18)}px)`;
+      const point = project(track, lat, lon);
+      if (!point) {
+        label.root.style.display = 'none';
+        continue;
+      }
+      label.root.style.display = '';
+      label.root.style.opacity = point.dimmed ? '0.5' : '1';
+      // Flip the label to the left of the plane near the right edge so it stays on screen.
+      const w = label.root.offsetWidth;
+      const h = label.root.offsetHeight;
+      const onLeft = point.x + 18 + w > this.container.clientWidth - 8;
+      const x = onLeft ? point.x - 18 - w : point.x + 18;
+      const y = point.y - 18;
+      placed.push({ priority: point.priority ?? 0, label, x, y, w, h });
+    }
+
+    // Most important labels first; a label that would cover one already shown is hidden
+    // (its plane still shows).
+    placed.sort((p, q) => q.priority - p.priority);
+    const shown: typeof placed = [];
+    for (const item of placed) {
+      const overlaps = shown.some(
+        (o) => item.x < o.x + o.w + 4 && item.x + item.w + 4 > o.x && item.y < o.y + o.h + 4 && item.y + item.h + 4 > o.y
+      );
+      if (overlaps) {
+        item.label.root.style.visibility = 'hidden';
+        continue;
+      }
+      shown.push(item);
+      item.label.root.style.visibility = '';
+      item.label.root.style.transform = `translate(${Math.round(item.x)}px, ${Math.round(item.y)}px)`;
     }
   }
 

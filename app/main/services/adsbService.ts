@@ -44,11 +44,16 @@ const fetchWithTimeout = async (url: string, timeoutMs: number): Promise<Respons
   }
 };
 
+const KM_PER_NM = 1.852;
+const MAX_RADIUS_NM = 250;
+
 export const fetchAdsbSnapshot = async (center: GeoPoint, radiusKm: number): Promise<AircraftSnapshot[]> => {
-  // adsb.lol has multiple URL patterns in the wild; try both before failing.
+  const radiusNm = Math.max(1, Math.min(MAX_RADIUS_NM, Math.round(radiusKm / KM_PER_NM)));
+  // adsb.fi open data (https://adsb.fi): free for personal use, 1 request/second.
+  // adsb.lol is only a fallback: it allows just 500 requests/day per internet connection.
   const candidates = [
-    `https://api.adsb.lol/v2/point/${center.lat}/${center.lon}/${radiusKm}`,
-    `https://api.adsb.lol/v2/lat/${center.lat}/lon/${center.lon}/dist/${radiusKm}`
+    `https://opendata.adsb.fi/api/v3/lat/${center.lat}/lon/${center.lon}/dist/${radiusNm}`,
+    `https://api.adsb.lol/v2/point/${center.lat}/${center.lon}/${radiusNm}`
   ];
 
   let response: Response | undefined;
@@ -60,16 +65,17 @@ export const fetchAdsbSnapshot = async (center: GeoPoint, radiusKm: number): Pro
         break;
       }
     } catch {
-      // Continue to endpoint fallback when a specific variant/network path fails.
+      // Try the next provider.
     }
   }
 
   if (!response) {
-    throw new Error('adsb.lol request failed for all known endpoint variants');
+    throw new Error('Flight data request failed for all providers');
   }
 
   const payload = (await response.json()) as AdsbResponse;
-  const nowMs = payload.now ? payload.now * 1000 : Date.now();
+  // `now` is milliseconds on adsb.fi and seconds on some other providers.
+  const nowMs = payload.now ? (payload.now > 1e12 ? payload.now : payload.now * 1000) : Date.now();
 
   const aircraft = (payload.ac ?? [])
     .map((item): AircraftSnapshot | undefined => {
@@ -80,6 +86,7 @@ export const fetchAdsbSnapshot = async (center: GeoPoint, radiusKm: number): Pro
         lat: item.lat,
         lon: item.lon,
         altitudeFt: toNumber(item.alt_baro),
+        onGround: item.alt_baro === 'ground',
         headingDeg: toNumber(item.track),
         groundSpeedKt: toNumber(item.gs),
         timestampMs: nowMs

@@ -38,6 +38,7 @@ export type AircraftSnapshot = {
   altitudeFt?: number;
   headingDeg?: number;
   groundSpeedKt?: number;
+  onGround?: boolean;
   timestampMs: number;
   route?: FlightRoute;
 };
@@ -64,6 +65,12 @@ export type AppSettings = {
   zoom: number;
   showMap: boolean;
   locationMode: 'ip' | 'manual' | 'random';
+  /** 'ceiling' = looking-up sky view (default), 'map' = street map. */
+  viewMode: 'ceiling' | 'map';
+  /** Where north points in the ceiling view, in degrees clockwise from the top of the screen. */
+  ceilingRotationDeg: number;
+  /** Angle from straight up that reaches the edge of the ceiling view (bigger = more sky). */
+  skyEdgeDeg: number;
 };
 
 export type ConnectionState = {

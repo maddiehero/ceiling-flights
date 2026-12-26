@@ -69,3 +69,21 @@ describe('flightState', () => {
     expect(data.features).toHaveLength(0);
   });
 });
+
+import { limitFlights } from '../renderer/src/hooks/useFlightPolling';
+
+describe('limitFlights', () => {
+  const home = { lat: 40.72, lon: -73.86 };
+  const base = { timestampMs: 0 };
+  const parked = { ...base, id: 'p', lat: 40.776, lon: -73.874, onGround: true };
+  const lowFar = { ...base, id: 'l', lat: 40.9, lon: -73.86, altitudeFt: 3000 };
+  const highNear = { ...base, id: 'h', lat: 40.8, lon: -73.86, altitudeFt: 30000 };
+
+  it('drops planes on the ground', () => {
+    expect(limitFlights([parked, lowFar], home, 5).map((a) => a.id)).toEqual(['l']);
+  });
+
+  it('ceiling ranking puts the plane highest in the sky first', () => {
+    expect(limitFlights([lowFar, highNear], home, 1, 'highest-in-sky').map((a) => a.id)).toEqual(['h']);
+  });
+});

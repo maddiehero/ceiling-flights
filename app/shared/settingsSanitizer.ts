@@ -26,6 +26,10 @@ export const sanitizeSettings = (raw: unknown): AppSettings => {
     },
     zoom: clamp(Math.round(finiteOr(value.zoom, DEFAULT_SETTINGS.zoom)), 3, 12),
     showMap: typeof value.showMap === 'boolean' ? value.showMap : DEFAULT_SETTINGS.showMap,
-    locationMode: normalizeLocationMode(value.locationMode)
+    locationMode: normalizeLocationMode(value.locationMode),
+    viewMode: value.viewMode === 'map' ? 'map' : value.viewMode === 'ceiling' ? 'ceiling' : DEFAULT_SETTINGS.viewMode,
+    ceilingRotationDeg:
+      ((Math.round(finiteOr(value.ceilingRotationDeg, DEFAULT_SETTINGS.ceilingRotationDeg)) % 360) + 360) % 360,
+    skyEdgeDeg: clamp(Math.round(finiteOr(value.skyEdgeDeg, DEFAULT_SETTINGS.skyEdgeDeg)), 30, 80)
   };
 };

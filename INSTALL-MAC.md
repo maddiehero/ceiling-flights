@@ -32,11 +32,28 @@ The app opens in full screen. Press **F** to leave full screen.
 2. Choose **Manual** and type your address. It is saved on this Mac only.
 3. Press **S** again to hide the settings.
 
+## Two views
+
+- **Ceiling view** (starts this way): looks like the sky above your house. A plane straight
+  overhead is in the middle; planes lower in the sky are near the edges. East and west are
+  flipped, just like when you lie down and look up.
+- **Map view**: a street map with the planes on it.
+
+Press **V** to switch between them.
+
+## Point the ceiling at true north (once)
+
+1. Find north in the room (a phone compass app works).
+2. Press **S**, then move **Turn to true north** until the red **N** on the ceiling points north.
+   (Or press **R** to turn it, **Shift + R** to turn it back.)
+3. Press **S** again to hide the settings.
+
 ## Buttons to remember
 
 | Key | What it does |
 |---|---|
 | **F** | Full screen on / off |
 | **S** | Show / hide settings |
-| **M** | Map on / off |
+| **V** | Ceiling view / Map view |
+| **R** | Turn the ceiling (Shift + R turns it back) |
 | **⌘ Q** | Quit |

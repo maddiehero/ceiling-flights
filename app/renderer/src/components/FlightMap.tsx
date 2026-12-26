@@ -25,6 +25,8 @@ const VISIBILITY_SYNC_RETRY_MS = 100;
 const VISIBILITY_SYNC_MAX_WAIT_MS = 4000;
 let workerConfigured = false;
 
+const projectOn = (map: MapLibreMap) => (_track: unknown, lat: number, lon: number) => map.project([lon, lat]);
+
 type GeoJSONSourceLike = {
   setData: (data: unknown) => void;
 };
@@ -181,7 +183,7 @@ export function FlightMap({
 
       map.on('move', () => {
         if (!map) return;
-        labelsRef.current?.update(map, tracksRef.current, Date.now(), pollMsRef.current);
+        labelsRef.current?.update(projectOn(map), tracksRef.current, Date.now(), pollMsRef.current);
       });
 
       map.on('load', () => {
@@ -312,7 +314,7 @@ export function FlightMap({
 
       const nowMs = Date.now();
       source.setData(buildFeatureCollection(tracksRef.current, nowMs, pollMs));
-      labelsRef.current?.update(currentMap, tracksRef.current, nowMs, pollMs);
+      labelsRef.current?.update(projectOn(currentMap), tracksRef.current, nowMs, pollMs);
       if (!didNotifySnapshotRendered) {
         didNotifySnapshotRendered = true;
         onSnapshotRenderedRef.current?.();
