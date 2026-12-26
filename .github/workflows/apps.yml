@@ -73,6 +73,7 @@ jobs:
 
       # One-click installer: installs for the current user and adds Desktop + Start menu shortcuts.
       - name: Package installer (unsigned)
+        shell: bash
         run: >
           pnpm exec electron-builder --win nsis --x64
           -c.directories.output=release
